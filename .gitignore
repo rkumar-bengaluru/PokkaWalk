@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Voice bench: recordings and voices never go in the repo
+out/
+voices/
+*.wav
+*.npy
+*.m4a
+*.mp3
+*.flac
+*.ogg

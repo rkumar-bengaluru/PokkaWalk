@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice bench</title>
+<style>
+:root{--ink:#14182b;--real:#0fa89a;--copy:#ff7a1a;--line:#e3e6ee}
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:var(--ink);font:20px/1.45 Inter,"Segoe UI",system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:28px 24px 60px;display:grid;gap:20px}
+h1{font-size:30px;margin:0}h2{font-size:22px;margin:0 0 12px}
+section,.said{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+button,select,.file{font:inherit;font-weight:600;border-radius:12px;padding:12px 20px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+button.go{background:var(--copy);border-color:var(--copy);color:#14182b;font-size:22px;padding:13px 32px}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #3d6df2;outline-offset:2px}
+textarea{width:100%;font:inherit;font-size:28px;border:2px solid var(--line);border-radius:14px;padding:16px;resize:vertical;margin-bottom:14px}
+canvas{width:100%;height:130px;display:block;margin:12px 0 6px}.note{color:#525a73;font-size:18px}
+#said{display:grid;gap:16px}.said p{font-size:28px;font-weight:600;margin:0}.tag{font-size:17px;font-weight:700;border-radius:99px;padding:4px 14px;color:#14182b;background:#ffd9bd}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}input[type=file]:focus-visible+span{outline:3px solid #3d6df2}
+</style></head><body><main>
+<h1>Voice bench</h1>
+<section><h2>Your recording</h2>
+ <div class="row"><label class="file"><input type="file" id="file" accept=".wav,.flac,.mp3,.ogg"><span>Choose a recording</span></label>
+ <button id="hear" disabled>Play recording</button><label class="row"><input type="checkbox" id="noise"> Add fan noise</label><span class="note" id="about">About five seconds of you talking, in a quiet room.</span></div>
+ <canvas id="mine" role="img" aria-label="The recording's sound wave; the part Pokka uses is in colour"></canvas></section>
+<section><h2>Say something new</h2>
+ <textarea id="text" rows="2" aria-label="Text to say" placeholder="Type any sentence"></textarea>
+ <div class="row"><button class="go" id="speak" disabled>Speak</button>
+ <select id="lang" aria-label="Language"></select>
+ <select id="model" aria-label="Model"><option value="pokka">Pokka, 497 MB</option><option value="mini">Pokka Mini, 162 MB</option></select>
+ <span class="note" id="state" role="status"></span></div></section>
+<div id="said"></div>
+<p class="note">Everything runs on this computer. Only clone a voice you have permission to use.</p>
+</main><script>
+const $=id=>document.getElementById(id), LANGS={en:"English",es:"Spanish",fr:"French",de:"German",hi:"Hindi",it:"Italian",pt:"Portuguese",ja:"Japanese",ko:"Korean",zh:"Chinese",ar:"Arabic",ru:"Russian"};
+for(const [k,v] of Object.entries(LANGS)) $("lang").add(new Option(v,k));
+let ctx,playing,voice,mine,file;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
+function draw(cv,buf,colour,upTo=1e9,at=1e9){ // the wave as pills; grey after `upTo` seconds, pale after the playhead
+  const r=devicePixelRatio||1,w=cv.width=cv.clientWidth*r,h=cv.height=cv.clientHeight*r,g=cv.getContext("2d"),d=buf.getChannelData(0),n=Math.floor(w/(11*r)),k=Math.floor(d.length/n);
+  for(let i=0;i<n;i++){let s=0;for(let j=i*k;j<(i+1)*k;j+=4)s+=d[j]*d[j];const a=Math.min(1,Math.sqrt(s/(k/4))*4.2),t=i/n*buf.duration,bar=Math.max(6*r,a*h);
+    g.fillStyle=t>upTo?"#c9cedb":colour;g.globalAlpha=t>at?.35:1;g.beginPath();g.roundRect(i*11*r,(h-bar)/2,7*r,bar,4*r);g.fill()}}
+async function play(buf,cv,colour,upTo){ctx??=new AudioContext();await ctx.resume();playing?.stop();const s=playing=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);const t0=ctx.currentTime;s.start();
+  let on=true;s.onended=()=>{on=false;draw(cv,buf,colour,upTo);document.body.dataset.playing=""};document.body.dataset.playing="1";
+  (function step(){if(!on)return;draw(cv,buf,colour,upTo,ctx.currentTime-t0);requestAnimationFrame(step)})()}
+async function sound(res){if(!res.ok)throw Error((await res.json()).error);ctx??=new AudioContext();return ctx.decodeAudioData(await res.arrayBuffer())}
+async function load(){if(!file)return;$("state").textContent="";try{const res=await fetch("/recording?noise="+($("noise").checked?1:0),{method:"POST",body:file});voice=res.headers.get("X-Voice");const p=res.headers.get("X-Pauses");mine=await sound(res);
+  draw($("mine"),mine,css("--real"),5);$("hear").disabled=$("speak").disabled=false;$("about").textContent=`${mine.duration.toFixed(1)} seconds. Pokka uses the first five. Pauses: ${p} dB`}catch(e){$("about").textContent="That recording can't be read: "+e.message}}
+$("file").onchange=e=>{file=e.target.files[0];load()};$("noise").onchange=load;$("hear").onclick=()=>play(mine,$("mine"),css("--real"),5);
+$("speak").onclick=async()=>{const text=$("text").value.trim();if(!text){$("state").textContent="Type a sentence first.";return}
+  $("speak").disabled=true;$("state").textContent="Making it…";const lang=$("lang").value,model=$("model").value;
+  try{const res=await fetch("/speak",{method:"POST",body:JSON.stringify({text,lang,model,voice})}),took=res.headers.get("X-Took"),p=res.headers.get("X-Pauses"),blobbed=res.clone(),buf=await sound(res);
+    const url=URL.createObjectURL(await blobbed.blob()),c=document.createElement("article");c.className="said";
+    c.innerHTML=`<div class="row"><span class="tag"></span><span class="note"></span></div><p></p><canvas></canvas><div class="row"><button>Play again</button><a class="file" download="my-voice.wav">Save</a></div>`;
+    c.querySelector(".tag").textContent=`${LANGS[lang]} · ${model=="mini"?"Pokka Mini":"Pokka"}`;c.querySelector(".note").textContent=`${buf.duration.toFixed(1)} s of speech, made in ${took} s · pauses: ${p} dB`;
+    c.querySelector("p").textContent=text;c.querySelector("p").lang=lang;c.querySelector("a").href=url;$("said").prepend(c);const cv=c.querySelector("canvas");c.querySelector("button").onclick=()=>play(buf,cv,css("--copy"));
+    $("state").textContent="";await play(buf,cv,css("--copy"))}catch(e){$("state").textContent="It didn't work: "+e.message}
+  $("speak").disabled=false};
+</script></body></html>
