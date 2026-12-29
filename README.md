@@ -25,15 +25,17 @@ If your graphics card gives trouble, run `uv run bench.py --backend cpu`.
 
 | Episode | Try it yourself |
 |---|---|
-| 1. Clone your voice, offline | Speak a sentence you never recorded. Turn the internet off and do it again. Try Pokka Mini. |
+| 1. [Clone your voice, offline](https://youtu.be/WgZjgAdR_ZI) | Speak a sentence you never recorded. Turn the internet off and do it again. Try Pokka Mini. |
 | 2. Your voice in other languages | Pick a language and type a sentence in it. Pokka reads, it does not translate, so translate the text first. |
 | 3. Record a clip that clones well | Tick **Add fan noise**, speak, untick it, speak the same sentence. Compare the pauses. |
 
-Video links are added as each one is published.
+Episodes 2 and 3 get their links when they are published. All of them will be in
+[the playlist](https://www.youtube.com/playlist?list=PLZAoA60dPxI8).
 
 ## A recording that works
 
-- Five seconds of speech, starting straight away: Pokka uses only the first five.
+- Five seconds of speech, starting straight away: Pokka 1.0.8, the version in the videos and on this page,
+  uses only the first five. (Pokka 1.1, from 28 December 2026, uses up to ten; this page has not been tried with it.)
 - One person, in a quiet room. Noise and echo are copied too.
 - Speak the way you want it to sound.
 - WAV, FLAC, MP3 or OGG. For a phone's `.m4a`: `ffmpeg -i me.m4a me.wav`
